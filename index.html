@@ -118,7 +118,7 @@ h2{font-size:1rem;margin-bottom:12px}
 <body>
 <main>
 <header class="hero">
-<div class="nav"><button id="prev" aria-label="前の月">‹</button><small id="mon"></small><button id="next" aria-label="次の月">›</button></div>
+<div class="nav"><button id="prev" aria-label="前の期間">‹</button><small id="mon"></small><button id="next" aria-label="次の期間">›</button></div>
 <div class="big" id="total"></div>
 <p id="totalsub"></p>
 <p class="wd" id="withdraw"></p>
@@ -145,14 +145,14 @@ h2{font-size:1rem;margin-bottom:12px}
 <div id="envs"></div>
 </section>
 
-<section class="card" aria-label="月ごとの比較">
-<h2>月ごとの比較</h2>
+<section class="card" aria-label="期間ごとの比較">
+<h2>期間ごとの比較</h2>
 <p class="empty" id="cmpsum"></p>
 <div class="cmp" id="cmp"></div>
 </section>
 
-<section class="card" aria-label="この月の履歴">
-<h2>この月の履歴</h2>
+<section class="card" aria-label="この期間の履歴">
+<h2>この期間の履歴</h2>
 <p class="sumline" id="paysum"></p>
 <div class="hf" id="hf" role="group" aria-label="表示の絞り込み"></div>
 <div id="hist"></div>
@@ -235,7 +235,13 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp
 function yen(n){return "¥"+Math.round(n).toLocaleString("ja-JP")}
 var now=new Date();
 function mk(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}
-var cur=mk(now);
+var SD=21;
+function ds(dt){return dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0")}
+function perOf(s){var d=+s.slice(8,10);return d>=SD?s.slice(0,7):mk(new Date(+s.slice(0,4),+s.slice(5,7)-2,1))}
+function perStart(k){return new Date(+k.slice(0,4),+k.slice(5,7)-1,SD)}
+function perEnd(k){return new Date(+k.slice(0,4),+k.slice(5,7),SD-1)}
+function perRange(k){var a=perStart(k),b=perEnd(k);return (a.getMonth()+1)+"/"+a.getDate()+"〜"+(b.getMonth()+1)+"/"+b.getDate()}
+var cur=perOf(today());
 function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 var sel=null,selD=today(),payM=S.lastPay==="card"||S.lastPay==="debit"?S.lastPay:"cash",hf="all",editId=null;
 function editRow(e){
@@ -256,39 +262,39 @@ function drawPay(me){
 }
 function addM(k,d){return mk(new Date(+k.slice(0,4),+k.slice(5,7)-1+d,1))}
 function drawCal(me){
- var y=+cur.slice(0,4),m=+cur.slice(5,7),first=new Date(y,m-1,1).getDay(),n=new Date(y,m,0).getDate(),day={},h="";
+ var ps=perStart(cur),pe=perEnd(cur),first=ps.getDay(),n=Math.round((pe-ps)/86400000)+1,day={},h="";
  me.forEach(function(e){day[e.date]=(day[e.date]||0)+e.amt});
  "日月火水木金土".split("").forEach(function(w){h+='<div class="w">'+w+'</div>'});
  for(var i=0;i<first;i++)h+='<div class="blank"></div>';
- for(var d=1;d<=n;d++){var k=cur+"-"+String(d).padStart(2,"0");
+ for(var i2=0;i2<n;i2++){var dt=new Date(ps.getFullYear(),ps.getMonth(),ps.getDate()+i2),k=ds(dt),d=(i2===0||dt.getDate()===1)?(dt.getMonth()+1)+"/"+dt.getDate():dt.getDate();
   h+='<button type="button" data-d="'+k+'" class="'+(k===selD?"sel ":"")+(k===today()?"td":"")+'" aria-pressed="'+(k===selD)+'">'+d+(day[k]?'<small>'+day[k].toLocaleString("ja-JP")+'</small>':'')+'</button>'}
  $("cal").innerHTML=h;
 }
 function drawCmp(cats){
  var ms=[addM(cur,-2),addM(cur,-1),cur],sum={};
  ms.forEach(function(k){sum[k]={t:0}});
- S.exp.forEach(function(e){var k=e.date.slice(0,7);if(sum[k]){sum[k][e.cat]=(sum[k][e.cat]||0)+e.amt;sum[k].t+=e.amt}});
+ S.exp.forEach(function(e){var k=perOf(e.date);if(sum[k]){sum[k][e.cat]=(sum[k][e.cat]||0)+e.amt;sum[k].t+=e.amt}});
  function td(k,i,v,b){return '<td'+(i===2?' class="cur"':'')+'>'+(b?'<b>':'')+yen(v)+(b?'</b>':'')+'</td>'}
- var h='<table><thead><tr><th></th>'+ms.map(function(k,i){return '<th'+(i===2?' class="cur"':'')+'>'+(+k.slice(5,7))+'月</th>'}).join("")+'</tr></thead><tbody>';
+ var h='<table><thead><tr><th></th>'+ms.map(function(k,i){return '<th'+(i===2?' class="cur"':'')+'>'+(+k.slice(5,7))+'月分</th>'}).join("")+'</tr></thead><tbody>';
  cats.forEach(function(c){h+='<tr><td>'+esc(c)+'</td>'+ms.map(function(k,i){return td(k,i,sum[k][c]||0)}).join("")+'</tr>'});
  h+='<tr><td><b>合計</b></td>'+ms.map(function(k,i){return td(k,i,sum[k].t,1)}).join("")+'</tr></tbody></table>';
  var d=sum[ms[2]].t-sum[ms[1]].t;
- $("cmpsum").textContent=sum[ms[1]].t===0?"前の月の記録はまだありません。":(d===0?"前の月と同じ額です。":"前の月より "+yen(Math.abs(d))+(d>0?" 多く":" 少なく")+"使っています。");
+ $("cmpsum").textContent=sum[ms[1]].t===0?"前の期間の記録はまだありません。":(d===0?"前の期間と同じ額です。":"前の期間より "+yen(Math.abs(d))+(d>0?" 多く":" 少なく")+"使っています。");
  $("cmp").innerHTML=h;
 }
-function monthExp(){return S.exp.filter(function(e){return e.date.slice(0,7)===cur})}
+function monthExp(){return S.exp.filter(function(e){return perOf(e.date)===cur})}
 function render(){
  var cats=Object.keys(S.limits);
  if(!sel||cats.indexOf(sel)<0)sel=cats[0]||null;
  var me=monthExp(),spent={},cs={},tot=0,lim=0;
  cats.forEach(function(c){spent[c]=0;lim+=S.limits[c]});
  me.forEach(function(e){spent[e.cat]=(spent[e.cat]||0)+e.amt;tot+=e.amt;if(e.pay==="card")cs[e.cat]=(cs[e.cat]||0)+e.amt});
- $("mon").textContent=cur.slice(0,4)+"年"+(+cur.slice(5,7))+"月の残り";
+ $("mon").textContent=cur.slice(0,4)+"年"+(+cur.slice(5,7))+"月分("+perRange(cur)+")の残り";
  var rem=lim-tot;
  $("total").textContent=yen(rem);
  $("total").className="big"+(rem<0?" neg":"");
  var pm=addM(cur,-1),wk=0;S.exp.forEach(function(e){if(e.pay==="card"&&e.date.slice(0,7)===pm)wk+=e.amt});
- $("withdraw").textContent="27日の引き落とし予定(前月のカード分): "+yen(wk);
+ $("withdraw").textContent=(+cur.slice(5,7))+"/27の引き落とし予定(前月のカード分): "+yen(wk);
  $("totalsub").textContent="上限の合計 "+yen(lim)+" のうち、使った額 "+yen(tot);
  $("chips").innerHTML=cats.map(function(c){return '<button type="button" class="chip" data-c="'+esc(c)+'" aria-pressed="'+(c===sel)+'">'+esc(c)+'</button>'}).join("");
  $("envs").innerHTML=cats.map(function(c){
@@ -334,11 +340,11 @@ function addc(){
 }
 $("addbtn").addEventListener("click",addc);
 $("newc").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();addc()}});
-function go(d){cur=addM(cur,d);selD=cur===mk(new Date())?today():cur+"-01";render()}
+function go(d){cur=addM(cur,d);selD=cur===perOf(today())?today():ds(perStart(cur));render()}
 $("prev").addEventListener("click",function(){go(-1)});
 $("next").addEventListener("click",function(){go(1)});
 $("cal").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;selD=b.getAttribute("data-d");render()});
-$("dt").addEventListener("change",function(){if(!this.value)return;selD=this.value;cur=selD.slice(0,7);render()});
+$("dt").addEventListener("change",function(){if(!this.value)return;selD=this.value;cur=perOf(selD);render()});
 function drawMg(cats){$("manage").innerHTML=cats.map(function(c){return '<div class="mg"><input type="text" data-c="'+esc(c)+'" value="'+esc(c)+'" aria-label="'+esc(c)+'の名前"><button type="button" data-c="'+esc(c)+'" aria-label="'+esc(c)+'を削除">削除</button></div>'}).join("")}
 $("manage").addEventListener("change",function(e){var i=e.target.closest("input");if(!i)return;var o=i.getAttribute("data-c"),n=i.value.trim();
  if(!n||n===o||S.limits.hasOwnProperty(n)){$("mmsg").textContent=(n&&n!==o)?"同じ名前の費目があります。":"";render();return}
@@ -375,7 +381,7 @@ $("hist").addEventListener("click",function(e){
   var amt=parseInt(f("amt").replace(/[^0-9]/g,""),10)||0,dt=f("date");
   if(!(amt>0)||!dt){box.querySelector(".em").textContent="金額と日付を入れてください。";return}
   S.exp.forEach(function(x){if(x.id===editId){x.date=dt;x.cat=f("cat");x.pay=f("pay")==="card"?"card":(f("pay")==="debit"?"debit":"cash");x.amt=amt;x.memo=f("memo").trim()}});
-  editId=null;cur=dt.slice(0,7);selD=dt;save();render();
+  editId=null;cur=perOf(dt);selD=dt;save();render();
  }
 });
 render();
